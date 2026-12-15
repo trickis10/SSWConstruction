@@ -200,6 +200,10 @@ button.stg{border:none;cursor:pointer;font:inherit;font-size:12px;transition:tra
 .chip .c{font:24px/1.1 var(--jp)}.chip .c img{height:1em;width:1em;filter:invert(1);vertical-align:middle}
 .chip small{font-size:12px;opacity:.92;line-height:1.25}
 .sent{background:var(--panel2);border-radius:12px;padding:12px 14px;margin-top:10px}.sent .ja{font:19px/1.6 var(--jp)}.sent .en{color:var(--muted);font-size:15px}
+.synrow{font-size:14px;color:var(--muted);margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.syn{display:inline-flex;align-items:center;gap:4px;background:var(--panel2);color:var(--ink);border-radius:999px;padding:2px 4px 2px 10px}
+.syn button{border:none;background:none;color:var(--muted);cursor:pointer;font-size:15px;padding:0 4px}
+.synadd{display:inline-flex;gap:6px}.synadd input{padding:6px 10px;border-radius:8px;border:1px solid var(--line, #444);background:var(--panel2);color:var(--ink);width:170px}
 .pic{margin:14px 0 4px}.pic .frame{position:relative;overflow:hidden;border-radius:12px;background:var(--panel2);line-height:0;max-width:560px}
 .pic img{width:100%;height:auto;display:block}
 .pic .hl{position:absolute;border:3px solid #ffd23f;border-radius:10px;box-shadow:0 0 0 9999px rgba(0,0,0,.5),0 0 14px rgba(255,210,63,.8);animation:hlin .6s ease both}
@@ -222,7 +226,18 @@ button.stg{border:none;cursor:pointer;font:inherit;font-size:12px;transition:tra
 
 <style>
 .qhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;color:var(--muted);font-size:14px}
-.qtype{text-align:center;padding:10px;font-weight:700}
+.qtype{text-align:center;padding:10px;font-weight:700;letter-spacing:.04em;transition:background-color .25s,color .25s}
+.qtype b{font-size:1.15em}
+.arow{position:relative}.arow .answer{padding-right:64px;padding-left:64px}
+.anext{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:46px;height:46px;border-radius:10px;border:none;font-size:22px;cursor:pointer;background:rgba(0,0,0,.12);color:inherit;transition:transform .15s,background-color .2s}
+.anext:hover{background:rgba(0,0,0,.22)}.anext:active{transform:translateY(-50%) scale(.92)}
+#v-quiz.km .qtype{background:#e9edf7;color:#1d2a4d}#v-quiz.km .answer:not(.ok):not(.bad){background:#fff;color:#111;box-shadow:inset 0 0 0 3px #3d6fd8}#v-quiz.km .anext{color:#1d2a4d}
+#v-quiz.kr .qtype{background:#2a2433;color:#ffd7f0}#v-quiz.kr .answer:not(.ok):not(.bad){background:#3a3245;color:#fff;box-shadow:inset 0 0 0 3px #e0389a}#v-quiz.kr .anext{color:#fff;background:rgba(255,255,255,.14)}
+#v-quiz.kr .answer::placeholder{color:#c9b8d6}
+.lvfloat{position:fixed;left:50%;top:38%;transform:translate(-50%,0);pointer-events:none;font-weight:800;font-size:20px;padding:8px 16px;border-radius:999px;opacity:0;z-index:50;white-space:nowrap}
+.lvfloat.up{background:var(--ok);color:#fff;animation:lvup 1.3s ease-out}.lvfloat.down{background:var(--bad);color:#fff;animation:lvdown 1.3s ease-out}
+@keyframes lvup{0%{opacity:0;transform:translate(-50%,16px)}20%{opacity:1;transform:translate(-50%,0)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-46px)}}
+@keyframes lvdown{0%{opacity:0;transform:translate(-50%,-16px)}20%{opacity:1;transform:translate(-50%,0)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,40px)}}
 .qtype.meaning{background:light-dark(#e8e8ee,#e8e8ee);color:#222}.qtype.reading{background:#33333f;color:#fff}
 .answer{display:block;width:100%;border:none;outline:none;padding:16px;font:26px var(--jp);text-align:center;background:#fff;color:#111}
 .answer.ok{background:var(--ok);color:#fff}.answer.bad{background:var(--bad);color:#fff}
@@ -233,7 +248,8 @@ button.stg{border:none;cursor:pointer;font:inherit;font-size:12px;transition:tra
 <section id="v-quiz" class="hidden">
   <div class="qhead"><span><span id="q-left"></span> <span id="q-mode" style="color:var(--warn)"></span></span><span id="q-acc"></span><span><button class="btn" id="q-wrap">Wrap up</button> <button class="btn" id="q-exit">Exit</button></span></div>
   <div class="card"><div class="hero" id="q-hero"></div><div class="qtype" id="q-type"></div>
-    <input class="answer" id="q-in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"></div>
+    <div class="arow"><input class="answer" id="q-in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><button class="anext" id="q-next" aria-label="Submit / next">➜</button></div></div>
+  <div class="lvfloat" id="q-float" aria-hidden="true"></div>
   <div class="qmsg" id="q-msg" role="status"></div>
   <div id="q-pic"></div>
   <div class="qbtns"><button class="btn pri" id="q-go">Submit</button><button class="btn hidden" id="q-info-btn">Item info</button></div>
@@ -534,7 +550,10 @@ function toKana(input, final) {
 const k2h = s => s.replace(/[ァ-ヶ]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
 
 // ---------- answer checking ----------
-const normM = s => s.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const normM = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[’'"]/g, '').replace(/(\d)[.,](\d)/g, '$1$2').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const unbr = s => s.replace(/\s*[(（][^)）]*[)）]/g, '').trim(); // "nail removal (after stripping forms)" also accepts "nail removal"
+let ALLOW_DIGITS = null; // digits may be typed only if some accepted meaning has one
+const allowDigits = () => ALLOW_DIGITS ?? (ALLOW_DIGITS = ITEMS.some(it => (it.m || []).concat(it.w || []).some(x => /\d/.test(x))));
 function lev(a, b) { const m = a.length, n = b.length; const d = Array.from({length: m + 1}, (_, i) => [i, ...Array(n).fill(0)]); for (let j = 1; j <= n; j++) d[0][j] = j; for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1)); return d[m][n]; }
 const tol = n => n <= 3 ? 0 : n <= 5 ? 1 : n <= 7 ? 2 : 2 + Math.floor(n / 7);
 function checkMeaning(it, ans, syn) {
@@ -542,9 +561,12 @@ function checkMeaning(it, ans, syn) {
   const a = normM(ans); if (!a) return 'empty';
   const strip = x => x.replace(/^(to|a|an|the) /, '');
   if ((it.b || []).some(b => normM(b) === a)) return 'wrong';
-  const acc = it.m.concat(it.w || [], syn || []).map(normM);
+  const raw = it.m.concat(it.w || [], syn || []);
+  const acc = [...new Set(raw.flatMap(m => [normM(m), normM(unbr(m))]).filter(Boolean))];
   for (const m of acc) if (a === m || strip(a) === strip(m)) return 'correct';
-  for (const m of acc) { const mm = strip(m); if (lev(strip(a), mm) <= tol(mm.length)) return 'close'; }
+  let best = null, bd = 1e9;
+  for (const m of acc) { const mm = strip(m), d = lev(strip(a), mm); if (d <= tol(mm.length) && d < bd) { bd = d; best = m; } }
+  if (best) { checkMeaning.near = best; return 'close'; }
   return 'wrong';
 }
 function checkReading(it, ans) {
@@ -728,7 +750,7 @@ async function details(L) {
 }
 let CORE = null, CDATA = null, CSET = null, CDAYS = 0;
 function useCore(d) {
-  CORE = d; ITEMS = d.items; SRS = d.srs; BY = {}; BYCHAR = {};
+  CORE = d; ITEMS = d.items; SRS = d.srs; BY = {}; BYCHAR = {}; ALLOW_DIGITS = null;
   for (const it of ITEMS) { BY[it.i] = it; if (it.t === 'k' || it.t === 'r') BYCHAR[it.t + it.c] = it; }
   LEVELS = [...new Set(ITEMS.map(i => i.l))].sort((a, b) => a - b);
   for (const k in DET) delete DET[k];
@@ -743,6 +765,7 @@ function applyCourse(c) {
   for (const it of c.items) BY[it.i] = it;
   const days = Math.max(1, Math.round((parseDay(c.deadline) - parseDay(c.start)) / 864e5) + 1), per = Math.ceil(c.order.length / days);
   CDAYS = days;
+  ALLOW_DIGITS = null;
   ITEMS = c.order.map((id, idx) => {
     const base = BY[id]; if (!base) return null;
     const it = Object.assign({}, base, { l: Math.floor(idx / per) + 1, wl: base.l, p: idx, s: 2 });
@@ -925,7 +948,9 @@ function meaningsBlock(it) {
   let h = `<div class="mean">${esc(shown[0] || '')}</div>`;
   if (alt.length) h += `<div class="alt">${esc(alt.join(', '))}</div>`;
   if (it.w) h += `<div class="alt" style="font-size:14px">Also accepted: ${esc(it.w.join(', '))}</div>`;
-  const syn = P.syn[it.i] || []; if (syn.length) h += `<div class="alt" style="font-size:14px">Your synonyms: ${esc(syn.join(', '))}</div>`;
+  const syn = P.syn[it.i] || [];
+  h += `<div class="synrow" data-syn="${it.i}">${syn.length ? 'Your synonyms: ' + syn.map((x, k) => `<span class="syn">${esc(x)}<button data-delsyn="${k}" aria-label="Remove">×</button></span>`).join(' ') : ''}
+    <span class="synadd"><input placeholder="Add your own answer" maxlength="40"><button class="btn" data-addsyn>Add</button></span></div>`;
   if (it.ps) h += `<div class="alt" style="font-size:14px">${esc(it.ps.join(' · '))}</div>`;
   return h;
 }
@@ -1040,9 +1065,10 @@ function nextQ() {
   const it = BY[Q.cur.id];
   $('q-hero').className = 'hero t-' + it.t; $('q-hero').innerHTML = `<span class="pop">${charHTML(it)}</span>`;
   $('q-type').className = 'qtype ' + (Q.cur.k === 'm' ? 'meaning' : 'reading');
-  $('q-type').innerHTML = `${TNAME[it.t]} <b>${Q.cur.k === 'm' ? (it.t === 'r' ? 'Name' : 'Meaning') : 'Reading'}</b>`;
+  $('v-quiz').classList.toggle('km', Q.cur.k === 'm'); $('v-quiz').classList.toggle('kr', Q.cur.k === 'r');
+  $('q-type').innerHTML = `${TNAME[it.t]} <b>${Q.cur.k === 'm' ? (it.t === 'r' ? 'Name' : 'Meaning') : 'Reading 読み'}</b>`;
   const inp = $('q-in'); inp.value = ''; inp.className = 'answer'; inp.readOnly = false;
-  inp.placeholder = Q.cur.k === 'm' ? 'Answer in English' : '答え (type romaji or kana)'; inp.lang = Q.cur.k === 'r' ? 'ja' : 'en';
+  inp.placeholder = Q.cur.k === 'm' ? 'Meaning, in English' : '読み: reading (type romaji or kana)'; Q.lock = 0; inp.lang = Q.cur.k === 'r' ? 'ja' : 'en';
   $('q-msg').textContent = ''; $('q-msg').className = 'qmsg'; $('q-go').textContent = 'Submit';
   $('q-info').classList.add('hidden'); $('q-info-btn').classList.add('hidden'); $('q-pic').innerHTML = '';
   const left = new Set(Q.queue.map(q => q.id).concat(Q.cur.id)).size;
@@ -1053,26 +1079,27 @@ function nextQ() {
 function warn(msg) { const inp = $('q-in'); inp.classList.remove('shake'); void inp.offsetWidth; inp.classList.add('shake'); $('q-msg').textContent = msg; $('q-msg').className = 'qmsg warn'; }
 function submit() {
   if (!Q) return;
-  if (Q.state === 'answered') return nextQ();
+  if (Q.state === 'answered') { if (Date.now() < (Q.lock || 0)) return; return nextQ(); }
   const it = BY[Q.cur.id], inp = $('q-in'), val = inp.value; let res;
   if (Q.cur.k === 'm') {
     res = checkMeaning(it, val, P.syn[it.i]);
-    if (res === 'empty') return; if (res === 'kana') return warn('We want the meaning in English, not the reading.');
+    if (res === 'empty') return; if (res === 'kana') return warn('This one asks for the MEANING in English, not the reading.');
   } else {
     res = checkReading(it, val);
-    if (res === 'empty') return; if (res === 'not-kana') return warn('Type the reading in kana. Romaji converts automatically.');
-    if (res === 'other') { const prim = (it.r.find(r => r[2]) || [])[1]; return warn(it.t === 'k' ? `That's a valid reading, but we want the ${prim === 'k' ? "kun'yomi" : prim === 'n' ? 'nanori' : "on'yomi"}.` : 'That reading is not accepted here. Try again.'); }
+    if (res === 'wrong') { const kv = k2h(toKana(val, true)); if (it.m.concat(P.syn[it.i] || []).some(m => { const r = normM(m).replace(/ /g, ''); return r && k2h(toKana(r, true)) === kv; })) res = 'not-kana'; } // typed the English meaning, turned into kana
+    if (res === 'empty') return; if (res === 'not-kana') return warn('This one asks for the READING (読み), not the meaning. Romaji turns into kana as you type.');
+    if (res === 'other') { const prim = (it.r.find(r => r[2]) || [])[1]; return warn(it.t === 'k' ? `That's a real reading of this kanji, but we want the ${prim === 'k' ? "kun'yomi" : prim === 'n' ? 'nanori' : "on'yomi"} here.` : 'That reading exists but is not the one taught here. Try again.'); }
     inp.value = k2h(toKana(val, true));
   }
   Q.state = 'answered'; inp.readOnly = true; Q.total++; $('q-go').textContent = 'Next →';
   const good = res === 'correct' || res === 'close';
   if (good) {
     Q.ok++; inp.classList.add('ok');
-    if (res === 'close') { $('q-msg').textContent = `Close enough. The answer is "${pm(it)}".`; $('q-msg').className = 'qmsg ok'; }
+    if (res === 'close') { $('q-msg').textContent = `Close enough: the spelling is "${checkMeaning.near || pm(it)}".`; $('q-msg').className = 'qmsg ok'; }
     Q.done[it.i].add(Q.cur.k);
     if (Q.done[it.i].size === ((it.t === 'k' || it.t === 'v') ? 2 : 1)) complete(it);
   } else {
-    inp.classList.add('bad'); Q.wrong[it.i]++;
+    inp.classList.add('bad'); Q.wrong[it.i]++; Q.lock = Date.now() + 900;
     const ans = Q.cur.k === 'm' ? pm(it) : (it.r || []).filter(r => r[3]).map(r => r[0]).join('、');
     $('q-msg').innerHTML = `Correct answer: <span class="jp">${esc(ans)}</span>`; $('q-msg').className = 'qmsg bad';
     Q.queue.splice(Math.min(Q.queue.length, 3 + Math.floor(Math.random() * 6)), 0, {id: it.i, k: Q.cur.k});
@@ -1090,8 +1117,12 @@ async function showQInfo(it, tabGuess) {
 function complete(it) {
   const now = Date.now(), w = Q.wrong[it.i];
   if (Q.mode === 'cram') { Q.res.push({id: it.i, from: st(it.i), to: st(it.i), wrong: w}); return; }
-  if (Q.mode === 'lesson') { setItem(it.i, 1, schedule(it, 1, now), {learned: now}); Q.res.push({id: it.i, from: 0, to: 1}); }
-  else { const from = st(it.i), to = nextStage(from, w); setItem(it.i, to, schedule(it, to, now), w ? {wrong: now} : {}); Q.res.push({id: it.i, from, to}); }
+  if (Q.mode === 'lesson') { setItem(it.i, 1, schedule(it, 1, now), {learned: now}); Q.res.push({id: it.i, from: 0, to: 1}); lvFloat(true, STAGE[1]); }
+  else { const from = st(it.i), to = nextStage(from, w); setItem(it.i, to, schedule(it, to, now), w ? {wrong: now} : {}); Q.res.push({id: it.i, from, to}); lvFloat(to > from, STAGE[to]); }
+}
+function lvFloat(up, name) {
+  const f = $('q-float'); f.className = 'lvfloat'; void f.offsetWidth;
+  f.textContent = (up ? '▲ ' : '▼ ') + name; f.className = 'lvfloat ' + (up ? 'up' : 'down');
 }
 function wrapUp() {
   if (!Q || Q.wrapping) return; Q.wrapping = true;
@@ -1230,8 +1261,7 @@ async function openItem(id) {
   $('m-hero').className = 'hero t-' + it.t; $('m-hero').innerHTML = charHTML(it);
   const e = P.items[id], s0 = st(id);
   $('m-info').innerHTML = `<span>${TNAME[it.t]} · ${COURSE ? 'Day' : 'Level'} ${it.l} · <b>${live(id) ? STAGE[s0] + (s0 < 9 && e[1] ? ', next review ' + when(e[1]) : '') : (S && S.unlocked.has(id) ? 'Lesson available' : 'Locked')}</b></span>
-    <span style="display:flex;gap:6px;flex-wrap:wrap"><select id="m-stage" aria-label="Set stage">${STAGE.map((n, k) => `<option value="${k}" ${k === s0 ? 'selected' : ''}>${n}</option>`).join('')}</select><button class="btn" id="m-setst">Set</button>
-    <input id="m-syn" placeholder="Add synonym" size="12"><button class="btn" id="m-addsyn">Add</button></span>`;
+    <span style="display:flex;gap:6px;flex-wrap:wrap"><select id="m-stage" aria-label="Set stage">${STAGE.map((n, k) => `<option value="${k}" ${k === s0 ? 'selected' : ''}>${n}</option>`).join('')}</select><button class="btn" id="m-setst">Set</button></span>`;
   const md = $('modal'); if (md.classList.contains('hidden')) openOv(md); md.dataset.id = id;
   await MV.show(it, 0);
 }
@@ -1466,14 +1496,43 @@ $('les-next').onclick = () => lesStep(1); $('les-prev').onclick = () => lesStep(
 $('les-tabs').addEventListener('click', () => setTimeout(updLesBtns, 0));
 $('q-go').onclick = submit; $('q-wrap').onclick = wrapUp; $('q-exit').onclick = () => { Q = null; go('home'); };
 $('q-info-btn').onclick = () => { if ($('q-info').classList.contains('hidden')) showQInfo(BY[Q ? Q.cur.id : 0] || BY[QV.it.i], 1); else $('q-info').classList.add('hidden'); };
-$('q-in').addEventListener('input', e => { if (Q && Q.cur && Q.cur.k === 'r' && Q.state === 'ask') { const c = toKana(e.target.value, false); if (c !== e.target.value) e.target.value = c; } });
+$('q-in').addEventListener('input', e => {
+  if (!Q || !Q.cur || Q.state !== 'ask' || e.isComposing) return;
+  const el = e.target; let v = el.value;
+  // only letters, spaces, dash (and digits when some answer has one); kana are kept so a wrong-box answer can be pointed out
+  v = Q.cur.k === 'm' ? v.replace(allowDigits() ? /[^A-Za-z0-9 \-\u3040-\u30ff\u4e00-\u9fff]/g : /[^A-Za-z \-\u3040-\u30ff\u4e00-\u9fff]/g, '')
+                      : v.replace(/[^A-Za-z\-\u3040-\u30ff\u30fc]/g, '');
+  if (Q.cur.k === 'r') v = toKana(v, false);
+  if (v !== el.value) el.value = v;
+});
+$('q-in').addEventListener('compositionend', e => e.target.dispatchEvent(new Event('input')));
+$('q-next').onclick = () => { submit(); if (Q && Q.state === 'ask') $('q-in').focus(); };
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !Q || $('v-quiz').classList.contains('hidden') || e.target === $('q-in')) return;
+  if (e.target.closest && e.target.closest('input,textarea,select,button,#modal,#side')) return;
+  e.preventDefault(); submit();
+});
+$('v-quiz').addEventListener('click', e => { if (Q && Q.state === 'ask' && !e.target.closest('input,button,a,select,#q-info')) $('q-in').focus(); });
+window.addEventListener('focus', () => { if (Q && Q.state === 'ask' && !$('v-quiz').classList.contains('hidden')) $('q-in').focus(); });
 $('q-in').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
 $('m-close').onclick = closeModal; $('modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 $('modal').addEventListener('click', e => {
   const id = +$('modal').dataset.id;
   if (e.target.id === 'm-setst') { const v = +$('m-stage').value; if (v === 0) { P.items[id] = [0, null, Date.now(), 0]; Sync.dirty(BY[id].l); } else setItem(id, v, schedule(BY[id], v, Date.now())); refresh(); openItem(id); }
-  if (e.target.id === 'm-addsyn') { const v = $('m-syn').value.trim(); if (v) { (P.syn[id] = P.syn[id] || []).push(v); P.st = Date.now(); Sync.meta(); openItem(id); } }
 });
+function synEdit(row, fn) {
+  const id = +row.dataset.syn, list = (P.syn[id] || []).slice(); fn(list);
+  if (list.length) P.syn[id] = list; else delete P.syn[id];
+  P.st = Date.now(); Sync.meta();
+  const tmp = document.createElement('div'); tmp.innerHTML = meaningsBlock(BY[id]);
+  row.replaceWith(tmp.querySelector('.synrow'));
+}
+document.addEventListener('click', e => {
+  const row = e.target.closest && e.target.closest('.synrow'); if (!row) return;
+  if (e.target.matches('[data-addsyn]')) { const v = row.querySelector('input').value.trim().replace(/\s+/g, ' '); if (v) synEdit(row, l => { if (!l.some(x => normM(x) === normM(v))) l.push(v); }); }
+  if (e.target.matches('[data-delsyn]')) synEdit(row, l => l.splice(+e.target.dataset.delsyn, 1));
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest && e.target.closest('.synadd')) { e.preventDefault(); e.stopPropagation(); e.target.closest('.synrow').querySelector('[data-addsyn]').click(); } }, true);
 $('search').addEventListener('input', renderBrowse);
 $('st-batch').onchange = e => setSetting('batch', Math.max(1, Math.min(20, +e.target.value || 5)));
 $('st-mf').onchange = e => setSetting('mf', e.target.checked);
